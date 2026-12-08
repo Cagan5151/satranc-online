@@ -47,6 +47,7 @@ input{font:inherit;padding:8px;border:0;border-radius:6px;min-width:0;text-trans
 <div id="st"></div>
 <div id="ml"></div>
 <select id="tc"><option value="0+0">Süresiz</option><option value="3+2">3 dk + 2 sn</option><option value="5+0" selected>5 dk</option><option value="10+0">10 dk</option><option value="15+10">15 dk + 10 sn</option></select>
+<select id="lv"><option value="1">Bilgisayar: Kolay</option><option value="2" selected>Bilgisayar: Orta</option><option value="3">Bilgisayar: Zor</option></select>
 <div class="row"><button id="undo">Geri al</button><button id="drw">Beraberlik</button><button id="rm" hidden>Rövanş</button></div>
 <div id="dq" class="row" hidden><span id="dqt" style="flex:1 1 100%"></span><button id="dy">Kabul</button><button id="dn" style="background:#b33">Reddet</button></div>
 <div class="row"><button id="new">Yeni oyun</button><button id="res">Terk et</button></div>
@@ -160,12 +161,30 @@ const NM=()=>$('nm').value.trim().slice(0,12);
 let AC;const snd=(f,d=.08)=>{try{AC=AC||new AudioContext();const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.15,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}};
 const miss=c=>{const n={P:8,N:2,B:2,R:2,Q:1},h={};for(const p of G.S.b)if(p&&isW(p)==(c=='w'))h[p.toUpperCase()]=(h[p.toUpperCase()]||0)+1;return'QRBNP'.split('').map(k=>(U[k]+'\uFE0E').repeat(Math.max(0,n[k]-(h[k]||0)))).join('')};
 const V={P:100,N:320,B:330,R:500,Q:900,K:0};
-const ev=S=>{let v=0;for(let s=0;s<64;s++){const p=S.b[s];if(!p)continue;const T=p.toUpperCase(),r=s>>3,c=s&7;let x=V[T];if(T=='P')x+=(isW(p)?6-r:r-1)*6;else if(T!='K'&&T!='R')x+=(7-Math.abs(3.5-r)-Math.abs(3.5-c))*3;v+=isW(p)?x:-x}return v};
-const ord=(S,L)=>L.sort((x,y)=>(S.b[y.t]?1:0)-(S.b[x.t]?1:0));
-const ng=(S,d,a,b)=>{const L=legal(S);if(!L.length)return inCheck(S)?-1e5-d:0;if(!d){const e=ev(S);return S.t=='w'?e:-e}
+const ev=S=>{let v=0,tot=0,bw=0,bk=0;for(const p of S.b)if(p&&!/[pk]/i.test(p))tot+=V[p.toUpperCase()];const eg=tot<2400;
+for(let s=0;s<64;s++){const p=S.b[s];if(!p)continue;const T=p.toUpperCase(),w=isW(p),r=s>>3,c=s&7,y=w?7-r:r,cd=7-Math.abs(3.5-r)-Math.abs(3.5-c);let x=V[T];
+if(T=='P')x+=y*(c==3||c==4?9:c==0||c==7?3:5);
+else if(T=='N')x+=cd*5-(y?0:18);
+else if(T=='B'){x+=cd*3-(y?0:14);w?bw++:bk++}
+else if(T=='R')x+=y==6?12:0;
+else if(T=='Q')x+=cd;
+else if(T=='K')x+=eg?cd*6:y?-35:(c<3||c>5?28:0);
+v+=w?x:-x}
+return v+(bw>1?30:0)-(bk>1?30:0)};
+const sc=(S,m)=>(S.b[m.t]?10*V[S.b[m.t].toUpperCase()]-V[S.b[m.f].toUpperCase()]:m.e?100:0)+(m.pr=='Q'?800:0);
+const ord=(S,L)=>L.sort((x,y)=>sc(S,y)-sc(S,x));
+let DL=0;
+const qs=(S,a,b)=>{if(Date.now()>DL)throw 0;const e=ev(S),st=S.t=='w'?e:-e;if(st>=b)return b;if(st>a)a=st;
+for(const m of ord(S,gen(S).filter(m=>S.b[m.t]||m.e||m.pr=='Q'))){const n=ap(S,m);if(A(n.b,n.b.indexOf(S.t=='w'?'K':'k'),S.t!='w'))continue;const v=-qs(n,-b,-a);if(v>=b)return b;if(v>a)a=v}return a};
+const ng=(S,d,a,b)=>{if(d<1)return qs(S,a,b);const L=legal(S);if(!L.length)return inCheck(S)?-1e5-d:0;
 for(const m of ord(S,L)){const v=-ng(ap(S,m),d-1,-b,-a);if(v>=b)return b;if(v>a)a=v}return a};
-const best=(S,d)=>{let bm=null,a=-1e9;for(const m of ord(S,legal(S))){const v=-ng(ap(S,m),d-1,-1e9,-a)+Math.random()*4;if(v>a){a=v;bm=m}}return bm};
-function aiMove(){if(!G.ai||G.over||G.S.t!='b')return;const m=best(G.S,3);if(m)play(m)}
+const LV={1:[2,400,40],2:[4,1200,0],3:[6,3500,0]};
+function best(S,lv){const[md,ms,nz]=LV[lv]||LV[2],L0=legal(S);if(!L0.length)return null;let L=ord(S,L0.sort(()=>Math.random()-.5)),bm=L[0];DL=Date.now()+ms;
+for(let d=1;d<=md;d++){try{let a=-1e9,cur=null;const r=[];
+for(const m of L){const v=-ng(ap(S,m),d-1,-1e9,nz?1e9:-a)+Math.random()*nz;r.push([v,m]);if(v>a){a=v;cur=m}}
+bm=cur;L=r.sort((x,y)=>y[0]-x[0]).map(x=>x[1])}catch(e){break}}
+return bm}
+function aiMove(){if(!G.ai||G.over||G.S.t!='b')return;const m=best(G.S,+$('lv').value);if(m)play(m)}
 function vsAI(){stop();$('lob').hidden=true;lm('');init();G.ai=1;G.names={w:'Sen',b:'Bilgisayar'};draw()}
 function undo(){if(G.online||(G.ai&&G.S.t=='b'))return;const k=G.ai?2:1;if(G.rec.length<k)return;
 const rec=G.rec.slice(0,-k),ai=G.ai,nm=G.names,tc=G.tcv;init(tc);G.ai=ai;G.names=nm;G.mute=true;
